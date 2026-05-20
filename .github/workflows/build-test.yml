@@ -1,0 +1,70 @@
+name: Build and Test
+
+on: [push, pull_request]
+
+jobs:
+  build:
+    name: Build Application
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build Next.js application
+        run: npm run build
+
+      - name: Verify build output
+        run: |
+          echo "Build completed. Listing .next directory contents:"
+          ls -la .next/
+          echo "Build ID:"
+          cat .next/BUILD_ID
+      
+      - name: Update build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextjs-build
+          path: .next/
+          retention-days: 7
+
+  test:
+    name: Test Build Output
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+      
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Download build artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: nextjs-build
+          path: ./next
+
+      - name: Verify downloaded build artifact
+        run: |
+          echo "Downloaded build artifact contents:"
+          ls -la .next/
+          echo "Files count:"
+          find .next -type f | wc -l
+
+      - name: Run tests against build output
+        run: npm test
